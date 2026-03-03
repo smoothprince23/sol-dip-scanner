@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SOL DIP SCANNER</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Bebas+Neue&display=swap');
+
+  :root {
+    --bg: #080c10; --bg2: #0d1117; --bg3: #111820;
+    --green: #00ff9d; --red: #ff3c5a; --yellow: #ffd234; --blue: #4d9fff; --purple: #9945FF;
+    --text: #c8d4e0; --muted: #4a5568; --border: #1e2d3d;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh; overflow-x: hidden;
+  }
+
+  body::after {
+    content: ''; position: fixed; inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.05) 2px, rgba(0,0,0,0.05) 4px);
+    pointer-events: none; z-index: 9999;
+  }
+
+  header {
+    padding: 20px 32px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    background: linear-gradient(180deg, rgba(153,69,255,0.08) 0%, transparent 100%);
+  }
+  .logo { display: flex; align-items: baseline; gap: 12px; }
+  .logo h1 {
+    font-family: 'Bebas Neue', sans-serif; font-size: 36px; letter-spacing: 4px;
+    background: linear-gradient(135deg, var(--green), var(--purple));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  }
+  .logo span { font-size: 11px; color: var(--muted); letter-spacing: 2px; }
+  .live-dot { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--green); letter-spacing: 1px; }
+  .live-dot::before {
+    content: ''; width: 8px; height: 8px; border-radius: 50%;
+    background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse 1.5s infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:0.5; transform:scale(0.8); } }
+
+  .controls {
+    padding: 16px 32px; display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-end;
+    border-bottom: 1px solid var(--border); background: var(--bg2);
+  }
+  .control-group { display: flex; flex-direction: column; gap: 6px; }
+  .control-group label { font-size: 10px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; }
+  input[type="range"] { -webkit-appearance: none; width: 140px; height: 3px; background: var(--border); outline: none; border-radius: 2px; }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--green); cursor: pointer; box-shadow: 0 0 8px var(--green); }
+  .range-val { font-size: 13px; color: var(--green); }
+
+  .btn {
+    padding: 10px 24px; border: 1px solid var(--purple); background: rgba(153,69,255,0.1);
+    color: var(--purple); font-family: 'Share Tech Mono', monospace; font-size: 13px;
+    letter-spacing: 2px; cursor: pointer; transition: all 0.2s; text-transform: uppercase;
+  }
+  .btn:hover { background: rgba(153,69,255,0.25); box-shadow: 0 0 16px rgba(153,69,255,0.3); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn.green { border-color: var(--green); color: var(--green); background: rgba(0,255,157,0.08); }
+  .btn.green:hover { background: rgba(0,255,157,0.18); box-shadow: 0 0 16px rgba(0,255,157,0.3); }
+
+  .stats-bar {
+    display: flex; gap: 32px; padding: 10px 32px; flex-wrap: wrap;
+    background: var(--bg3); border-bottom: 1px solid var(--border); font-size: 12px;
+  }
+  .stat { display: flex; gap: 8px; align-items: center; }
+  .stat-label { color: var(--muted); }
+  .stat-val { color: var(--green); font-size: 14px; }
+
+  .main { padding: 20px 32px; }
+  .progress-bar { height: 2px; background: var(--border); margin-bottom: 8px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--purple), var(--green)); width: 0%; transition: width 0.3s; }
+  #debugInfo { font-size: 10px; color: var(--muted); margin-bottom: 16px; min-height: 14px; letter-spacing: 0.5px; }
+
+  .info-panel {
+    background: var(--bg2); border: 1px solid var(--border); border-left: 3px solid var(--purple);
+    padding: 16px 20px; margin-bottom: 20px; font-size: 12px; line-height: 1.8; color: var(--muted);
+  }
+  .info-panel strong { color: var(--text); }
+
+  .tab-bar { display: flex; margin-bottom: 20px; border-bottom: 1px solid var(--border); }
+  .tab { padding: 10px 20px; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; transition: all 0.2s; }
+  .tab.active { color: var(--green); border-bottom-color: var(--green); }
+  .tab:hover { color: var(--text); }
+
+  .section-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .section-header h2 { font-family: 'Bebas Neue', sans-serif; font-size: 20px; letter-spacing: 3px; color: var(--yellow); }
+  .section-header .count { font-size: 11px; padding: 2px 8px; border: 1px solid var(--yellow); color: var(--yellow); border-radius: 2px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; margin-bottom: 32px; }
+
+  .card {
+    background: var(--bg2); border: 1px solid var(--border);
+    padding: 16px; position: relative; transition: all 0.2s; overflow: hidden;
+  }
+  .card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--green), var(--purple)); opacity: 0; transition: opacity 0.2s;
+  }
+  .card:hover { border-color: rgba(153,69,255,0.4); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+  .card:hover::before { opacity: 1; }
+
+  .card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+  .token-name { font-family: 'Bebas Neue', sans-serif; font-size: 22px; letter-spacing: 2px; color: #fff; }
+  .token-addr { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .score-badge { display: flex; flex-direction: column; align-items: center; padding: 6px 12px; border-radius: 2px; }
+  .score-num { font-family: 'Bebas Neue', sans-serif; font-size: 26px; line-height: 1; }
+  .score-label { font-size: 9px; color: var(--muted); letter-spacing: 1px; }
+
+  .metrics-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .metric { background: var(--bg3); padding: 8px; text-align: center; }
+  .metric-val { font-size: 15px; font-weight: 500; display: block; margin-bottom: 2px; }
+  .metric-label { font-size: 9px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+  .metric-val.red { color: var(--red); } .metric-val.green { color: var(--green); }
+  .metric-val.yellow { color: var(--yellow); } .metric-val.blue { color: var(--blue); }
+
+  .signal-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .signal { font-size: 10px; padding: 3px 8px; border-radius: 2px; letter-spacing: 1px; text-transform: uppercase; }
+  .signal.good { background: rgba(0,255,157,0.12); border: 1px solid rgba(0,255,157,0.3); color: var(--green); }
+  .signal.warn { background: rgba(255,210,52,0.1);  border: 1px solid rgba(255,210,52,0.3); color: var(--yellow); }
+  .signal.bad  { background: rgba(255,60,90,0.1);   border: 1px solid rgba(255,60,90,0.3);  color: var(--red); }
+
+  .mini-chart { height: 40px; margin: 10px 0 8px; overflow: hidden; }
+  .mini-chart svg { width: 100%; height: 100%; }
+
+  .card-footer {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
+    font-size: 11px; color: var(--muted);
+  }
+  .dex-link { color: var(--blue); text-decoration: none; letter-spacing: 1px; font-size: 10px; }
+  .dex-link:hover { color: #fff; }
+
+  .empty { text-align: center; padding: 60px; color: var(--muted); font-size: 13px; letter-spacing: 1px; }
+  .error-msg { background: rgba(255,60,90,0.08); border: 1px solid rgba(255,60,90,0.3); color: var(--red); padding: 16px 24px; margin: 16px 0; font-size: 12px; }
+
+  #toast {
+    position: fixed; bottom: 24px; right: 24px; background: var(--bg2);
+    border: 1px solid var(--green); color: var(--green); padding: 12px 20px;
+    font-size: 12px; letter-spacing: 1px; transform: translateY(80px);
+    opacity: 0; transition: all 0.3s; z-index: 9998;
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <h1>SOL DIP SCANNER</h1>
+    <span>// accumulation detector</span>
+  </div>
+  <div class="live-dot" id="liveStatus">OFFLINE</div>
+</header>
+
+<div class="controls">
+  <div class="control-group">
+    <label>Min Dip from ATH</label>
+    <input type="range" id="minDip" min="40" max="95" value="65" oninput="updateVal('minDip','minDipVal','%')">
+    <span class="range-val" id="minDipVal">65%</span>
+  </div>
+  <div class="control-group">
+    <label>Min Market Cap</label>
+    <input type="range" id="minMcap" min="5" max="500" value="20" oninput="updateVal('minMcap','minMcapVal','K')">
+    <span class="range-val" id="minMcapVal">20K</span>
+  </div>
+  <button class="btn green" id="scanBtn" onclick="startScan()">⟳ SCAN SOLANA</button>
+  <button class="btn" onclick="showInfo()">? INFO</button>
+</div>
+
+<div class="stats-bar">
+  <div class="stat"><span class="stat-label">SCANNED:</span><span class="stat-val" id="scannedCount">0</span></div>
+  <div class="stat"><span class="stat-label">FOUND:</span><span class="stat-val" id="foundCount">0</span></div>
+  <div class="stat"><span class="stat-label">LAST SCAN:</span><span class="stat-val" id="lastScan">—</span></div>
+  <div class="stat"><span class="stat-label">AUTO:</span><span class="stat-val" id="autoRefresh">OFF</span></div>
+  <button class="btn" onclick="toggleAuto()" id="autoBtn" style="padding:4px 12px;font-size:10px">AUTO ON</button>
+</div>
+
+<div class="main">
+  <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+  <div id="debugInfo"></div>
+
+  <div class="info-panel" id="infoPanel" style="display:none">
+    <strong>HOW DOES THE SCORE WORK?</strong><br>
+    Calculates an <strong>Accumulation Score (0-100)</strong> based on:<br>
+    <strong>• Dip Depth (30pts)</strong>: How far dropped from ATH? Deeper = stronger signal.<br>
+    <strong>• Volatility Compression (25pts)</strong>: 1h candle small vs 24h dump = sideways consolidation.<br>
+    <strong>• Volume Dry-up (25pts)</strong>: Volume dropping after dump = no new sell pressure.<br>
+    <strong>• Liquidity/MCap Ratio (20pts)</strong>: Enough liquidity to actually trade.<br><br>
+    <strong>DISCLAIMER:</strong> NOT financial advice. Solana meme coins are extremely high risk.
+  </div>
+
+  <div class="tab-bar">
+    <div class="tab active" onclick="setTab('signals')">🎯 SIGNALS</div>
+    <div class="tab" onclick="setTab('watchlist')">👁 WATCHLIST (<span id="wlCount">0</span>)</div>
+  </div>
+
+  <div id="tab-signals">
+    <div class="section-header">
+      <h2>DIP + SIDEWAYS SIGNALS</h2>
+      <span class="count" id="signalCount">0 coins</span>
+    </div>
+    <div class="grid" id="cardGrid">
+      <div class="empty">Click <strong>SCAN SOLANA</strong> to start.<br><br>
+      Open this file locally in Chrome or Safari for best results.</div>
+    </div>
+  </div>
+
+  <div id="tab-watchlist" style="display:none">
+    <div class="section-header"><h2>WATCHLIST</h2></div>
+    <div class="grid" id="watchGrid">
+      <div class="empty">Add coins via the ☆ button on signal cards.</div>
+    </div>
+  </div>
+</div>
+
+<div id="toast">Copied!</div>
+
+<script>
+// ── State ──
+let watchlist    = JSON.parse(localStorage.getItem('sol_watchlist') || '[]');
+let autoInterval = null;
+let currentTab   = 'signals';
+let allResults   = [];
+
+// ── UI helpers ──
+const $ = id => document.getElementById(id);
+
+function updateVal(id, valId, suffix) {
+  $(valId).textContent = $(id).value + suffix;
+}
+
+function setProgress(pct) {
+  $('progressFill').style.width = pct + '%';
+}
+
+function setDebug(msg) {
+  $('debugInfo').textContent = msg;
+}
+
+function showToast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+function showInfo() {
+  const p = $('infoPanel');
+  p.style.display = p.style.display === 'none' ? '' : 'none';
+}
+
+function setTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach((t, i) =>
+    t.classList.toggle('active', ['signals','watchlist'][i] === tab)
+  );
+  $('tab-signals').style.display   = tab === 'signals'   ? '' : 'none';
+  $('tab-watchlist').style.display = tab === 'watchlist' ? '' : 'none';
+  if (tab === 'watchlist') renderWatchlist();
+}
+
+function toggleAuto() {
+  if (autoInterval) {
+    clearInterval(autoInterval);
+    autoInterval = null;
+    $('autoRefresh').textContent = 'OFF';
+    $('autoBtn').textContent     = 'AUTO ON';
+  } else {
+    autoInterval = setInterval(startScan, 60000);
+    $('autoRefresh').textContent = '60s';
+    $('autoBtn').textContent     = 'AUTO OFF';
+    showToast('Auto-refresh every 60s');
+  }
+}
+
+// ── Fetch with CORS proxy fallback ──
+async function fetchJSON(url) {
+  const proxies = [
+    u => `https://corsproxy.io/?${encodeURIComponent(u)}`,
+    u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+    u => u,
+  ];
+  for (const proxy of proxies) {
+    try {
+      const r = await fetch(proxy(url), { signal: AbortSignal.timeout(12000) });
+      if (!r.ok) continue;
+      const t = (await r.text()).trim();
+      if (!t.startsWith('{') && !t.startsWith('[')) continue;
+      return JSON.parse(t);
+    } catch(e) {}
+  }
+  return null;
+}
+
+// ── Scoring ──
+function calcDipScore(pair) {
+  const h24  = parseFloat(pair.priceChange?.h24 ?? 0);
+  const h6   = parseFloat(pair.priceChange?.h6  ?? 0);
+  const h1   = parseFloat(pair.priceChange?.h1  ?? 0);
+  const v1h  = parseFloat(pair.volume?.h1  ?? 0);
+  const v6h  = parseFloat(pair.volume?.h6  ?? 0);
+  const mcap = parseFloat(pair.marketCap   ?? 0);
+  const liq  = parseFloat(pair.liquidity?.usd ?? 0);
+
+  const dipDepth   = Math.abs(Math.min(h24, h6, 0));
+  const recentMove = Math.abs(h1);
+  const volRatio   = v6h > 0 ? v1h / (v6h / 6) : 1;
+  const liqRatio   = mcap > 0 ? liq / mcap : 0;
+
+  let score = 0;
+  const signals = [];
+
+  if      (dipDepth > 80) { score += 30; signals.push({t:'DIP >80%',       c:'good'}); }
+  else if (dipDepth > 60) { score += 22; signals.push({t:'DIP >60%',       c:'good'}); }
+  else if (dipDepth > 40) { score += 14; signals.push({t:'DIP >40%',       c:'warn'}); }
+  else if (dipDepth > 20) { score +=  6; signals.push({t:'DIP >20%',       c:'warn'}); }
+  else                    {              signals.push({t:'NO DIP',          c:'bad' }); }
+
+  if      (recentMove < 3)  { score += 25; signals.push({t:'ULTRA SIDEWAYS', c:'good'}); }
+  else if (recentMove < 6)  { score += 18; signals.push({t:'SIDEWAYS',       c:'good'}); }
+  else if (recentMove < 12) { score += 10; signals.push({t:'SLIGHT MOVE',    c:'warn'}); }
+  else                      {              signals.push({t:'ACTIVE',          c:'bad' }); }
+
+  if      (volRatio < 0.3) { score += 25; signals.push({t:'VOL DRY',      c:'good'}); }
+  else if (volRatio < 0.5) { score += 18; signals.push({t:'VOL DROPPING', c:'good'}); }
+  else if (volRatio < 0.8) { score += 10; signals.push({t:'VOL NORMAL',   c:'warn'}); }
+  else                     {              signals.push({t:'VOL HIGH',      c:'bad' }); }
+
+  if      (liqRatio > 0.05) { score += 20; signals.push({t:'LIQ OK',   c:'good'}); }
+  else if (liqRatio > 0.02) { score += 12; signals.push({t:'LIQ LOW',  c:'warn'}); }
+  else                      { score +=  4; signals.push({t:'LIQ POOR', c:'bad' }); }
+
+  if (dipDepth > 50 && recentMove < 5) signals.push({t:'CLASSIC SETUP', c:'good'});
+
+  return {
+    score: Math.min(score, 100),
+    signals,
+    metrics: {
+      dip24h: h24.toFixed(1), dip6h: h6.toFixed(1), move1h: h1.toFixed(1),
+      vol24h: fmtNum(parseFloat(pair.volume?.h24 ?? 0)),
+      mcap: fmtNum(mcap), liquidity: fmtNum(liq),
+      volRatio: (volRatio * 100).toFixed(0),
+    }
+  };
+}
+
+// ── Formatters ──
+function fmtNum(n) {
+  if (n >= 1e9) return (n/1e9).toFixed(1)+'B';
+  if (n >= 1e6) return (n/1e6).toFixed(1)+'M';
+  if (n >= 1e3) return (n/1e3).toFixed(0)+'K';
+  return n.toFixed(0);
+}
+
+function fmtPrice(p) {
+  const f = parseFloat(p);
+  if (!f) return '$0';
+  if (f < 0.000001) return '$' + f.toExponential(2);
+  if (f < 0.001)    return '$' + f.toFixed(6);
+  if (f < 1)        return '$' + f.toFixed(4);
+  return '$' + f.toFixed(2);
+}
+
+function miniChart(m) {
+  const pts = [100, 100+m.dip24h*0.4, 100+m.dip6h*0.7, 100+m.dip6h*0.9+m.move1h*0.3, 100+m.dip6h*0.88];
+  const mn = Math.min(...pts), mx = Math.max(...pts), rng = mx - mn || 1;
+  const W = 300, H = 40;
+  const coords = pts.map((p, i) => `${(i/(pts.length-1))*W},${H-((p-mn)/rng)*(H-4)-2}`);
+  const color = m.move1h >= 0 ? '#00ff9d' : '#ff3c5a';
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+    <polyline points="${coords.join(' ')}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linejoin="round"/>
+  </svg>`;
+}
+
+// ── Card rendering ──
+function renderCard(pair, analysis) {
+  const name  = pair.baseToken?.symbol || '???';
+  const addr  = pair.baseToken?.address || '';
+  const short = addr ? addr.slice(0,6)+'...'+addr.slice(-4) : '';
+  const url   = pair.url || `https://dexscreener.com/solana/${addr}`;
+  const inWL  = watchlist.some(w => w.address === addr);
+  const sc    = analysis.score;
+  const col   = sc >= 70 ? 'var(--green)' : sc >= 45 ? 'var(--yellow)' : 'var(--red)';
+  const m     = analysis.metrics;
+  // pass floats into miniChart
+  const mf = { dip24h: parseFloat(m.dip24h), dip6h: parseFloat(m.dip6h), move1h: parseFloat(m.move1h) };
+
+  return `<div class="card">
+    <div class="card-top">
+      <div>
+        <div class="token-name">$${name}</div>
+        <div class="token-addr">${short}</div>
+      </div>
+      <div class="score-badge" style="border:1px solid ${col}40;background:${col}10">
+        <span class="score-num" style="color:${col}">${sc}</span>
+        <span class="score-label">SCORE</span>
+      </div>
+    </div>
+    <div class="mini-chart">${miniChart(mf)}</div>
+    <div class="metrics-row">
+      <div class="metric"><span class="metric-val red">${m.dip24h}%</span><span class="metric-label">24h</span></div>
+      <div class="metric"><span class="metric-val red">${m.dip6h}%</span><span class="metric-label">6h</span></div>
+      <div class="metric"><span class="metric-val ${parseFloat(m.move1h)>=0?'green':'red'}">${m.move1h}%</span><span class="metric-label">1h</span></div>
+      <div class="metric"><span class="metric-val yellow">$${m.mcap}</span><span class="metric-label">MCap</span></div>
+      <div class="metric"><span class="metric-val blue">$${m.liquidity}</span><span class="metric-label">Liq</span></div>
+      <div class="metric"><span class="metric-val ${parseInt(m.volRatio)<50?'green':'yellow'}">${m.volRatio}%</span><span class="metric-label">Vol/Avg</span></div>
+    </div>
+    <div class="signal-row">${analysis.signals.map(s=>`<span class="signal ${s.c}">${s.t}</span>`).join('')}</div>
+    <div class="card-footer">
+      <span>${fmtPrice(pair.priceUsd)}</span>
+      <div style="display:flex;gap:8px;align-items:center">
+        <span onclick="copyAddr('${addr}')" style="cursor:pointer;color:var(--muted);font-size:10px">📋 COPY CA</span>
+        <span onclick="toggleWatch('${addr}','${name}')" style="cursor:pointer;font-size:16px" title="${inWL?'Remove':'Add to watchlist'}">${inWL?'★':'☆'}</span>
+        <a href="${url}" target="_blank" class="dex-link">DEXSCREENER ↗</a>
+      </div>
+    </div>
+  </div>`;
+}
+
+function copyAddr(addr) {
+  navigator.clipboard.writeText(addr).catch(()=>{});
+  showToast('Contract address copied!');
+}
+
+function toggleWatch(addr, name) {
+  const idx = watchlist.findIndex(w => w.address === addr);
+  if (idx >= 0) { watchlist.splice(idx, 1); showToast('Removed from watchlist'); }
+  else          { watchlist.push({ address: addr, name }); showToast('Added to watchlist ★'); }
+  localStorage.setItem('sol_watchlist', JSON.stringify(watchlist));
+  $('wlCount').textContent = watchlist.length;
+  if (currentTab === 'signals' && allResults.length > 0)
+    $('cardGrid').innerHTML = allResults.map(r => renderCard(r.pair, r.analysis)).join('');
+  if (currentTab === 'watchlist') renderWatchlist();
+}
+
+function renderWatchlist() {
+  const grid = $('watchGrid');
+  if (!watchlist.length) {
+    grid.innerHTML = '<div class="empty">Watchlist is empty. Add coins via ☆</div>';
+    return;
+  }
+  grid.innerHTML = watchlist.map(t => `
+    <div class="card">
+      <div class="card-top"><div>
+        <div class="token-name">$${t.name}</div>
+        <div class="token-addr">${t.address.slice(0,6)}...${t.address.slice(-4)}</div>
+      </div></div>
+      <div class="card-footer">
+        <span onclick="copyAddr('${t.address}')" style="cursor:pointer;font-size:10px;color:var(--muted)">📋 COPY CA</span>
+        <div style="display:flex;gap:8px">
+          <span onclick="removeWatch('${t.address}')" style="cursor:pointer;color:var(--red);font-size:10px">✕ REMOVE</span>
+          <a href="https://dexscreener.com/solana/${t.address}" target="_blank" class="dex-link">DEXSCREENER ↗</a>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+function removeWatch(addr) {
+  watchlist = watchlist.filter(w => w.address !== addr);
+  localStorage.setItem('sol_watchlist', JSON.stringify(watchlist));
+  $('wlCount').textContent = watchlist.length;
+  renderWatchlist();
+}
+
+// ── Main scan ──
+async function startScan() {
+  const btn    = $('scanBtn');
+  btn.disabled = true;
+  btn.textContent = '⟳ SCANNING...';
+  $('liveStatus').textContent = 'SCANNING';
+  setProgress(3);
+
+  const minDip  = parseInt($('minDip').value);
+  const minMcap = parseInt($('minMcap').value) * 1000;
+  let pairs = [];
+
+  try {
+    // Step 1: Get token addresses from Jupiter
+    setDebug('Step 1/3 — Fetching Jupiter token list...');
+    setProgress(5);
+
+    let addresses = [];
+    const jupUrl = 'https://token.jup.ag/strict';
+    for (const proxy of [
+      `https://corsproxy.io/?${encodeURIComponent(jupUrl)}`,
+      `https://api.allorigins.win/raw?url=${encodeURIComponent(jupUrl)}`,
+      jupUrl,
+    ]) {
+      try {
+        const r = await fetch(proxy, { signal: AbortSignal.timeout(12000) });
+        if (!r.ok) continue;
+        const parsed = JSON.parse((await r.text()).trim());
+        const tokens = Array.isArray(parsed) ? parsed : (parsed?.tokens ?? []);
+        if (tokens.length > 100) {
+          const skip = new Set(['USDC','USDT','SOL','WSOL','ETH','BTC','DAI','BUSD']);
+          addresses = tokens.filter(t => !skip.has(t.symbol?.toUpperCase())).map(t => t.address).filter(Boolean);
+          break;
+        }
+      } catch(e) {}
+    }
+
+    // Fallback: DexScreener search
+    if (!addresses.length) {
+      setDebug('Jupiter unavailable — falling back to DexScreener search...');
+      const addrSet = new Set();
+      const terms = [...'abcdefghijklmnopqrstuvwxyz',
+        'sol','pump','meme','dog','cat','pepe','inu','moon','ai','bonk','wif','pnut'];
+      for (let i = 0; i < terms.length; i += 8) {
+        await Promise.all(terms.slice(i, i+8).map(q =>
+          fetchJSON(`https://api.dexscreener.com/latest/dex/search/?q=${q}`)
+            .then(d => d?.pairs?.filter(p => p.chainId==='solana').forEach(p => {
+              if (p.baseToken?.address) addrSet.add(p.baseToken.address);
+              pairs.push(p);
+            })).catch(()=>{})
+        ));
+        setProgress(5 + Math.floor((i / terms.length) * 25));
+        setDebug(`DexScreener fallback search... ${addrSet.size} tokens`);
+      }
+      addresses = Array.from(addrSet);
+    }
+
+    $('scannedCount').textContent = addresses.length;
+    setDebug(`Step 2/3 — Fetching price data for ${addresses.length} tokens...`);
+    setProgress(30);
+
+    // Step 2: Batch fetch DexScreener price data
+    const BATCH = 30, CONCURRENCY = 5;
+    const total = Math.ceil(addresses.length / BATCH);
+    let done = 0;
+
+    for (let i = 0; i < addresses.length; i += BATCH * CONCURRENCY) {
+      await Promise.all(
+        Array.from({ length: CONCURRENCY }, (_, j) => {
+          const chunk = addresses.slice(i + j*BATCH, i + j*BATCH + BATCH);
+          if (!chunk.length) return Promise.resolve();
+          return fetchJSON(`https://api.dexscreener.com/tokens/v1/solana/${chunk.join(',')}`)
+            .then(d => {
+              if (Array.isArray(d)) pairs.push(...d.filter(p => p?.chainId === 'solana'));
+              else if (d?.pairs)    pairs.push(...d.pairs.filter(p => p?.chainId === 'solana'));
+            }).catch(()=>{});
+        })
+      );
+      done += CONCURRENCY;
+      setProgress(30 + Math.floor((Math.min(done, total) / total) * 55));
+      setDebug(`Step 2/3 — ${Math.min(done, total)}/${total} batches — ${pairs.length} pairs`);
+      $('scannedCount').textContent = pairs.length;
+    }
+
+    // Step 3: Deduplicate, filter, score
+    setDebug('Step 3/3 — Scoring...');
+    setProgress(88);
+
+    const best = new Map();
+    for (const p of pairs) {
+      const addr = p.baseToken?.address;
+      if (!addr) continue;
+      const ex = best.get(addr);
+      if (!ex || (p.priceChange?.h24 != null && ex.priceChange?.h24 == null)) best.set(addr, p);
+    }
+    const deduped = Array.from(best.values());
+    $('scannedCount').textContent = deduped.length;
+
+    const results = deduped.map(pair => {
+      const dip24h = parseFloat(pair.priceChange?.h24 ?? 0);
+      const mcap   = parseFloat(pair.marketCap ?? pair.fdv ?? 0);
+      const liq    = parseFloat(pair.liquidity?.usd ?? 0);
+      if (dip24h >= -minDip || mcap < minMcap || liq < 1000) return null;
+      return { pair, analysis: calcDipScore(pair) };
+    }).filter(Boolean).sort((a, b) => b.analysis.score - a.analysis.score);
+
+    allResults = results;
+    setProgress(100);
+
+    const noH24  = deduped.filter(p => p.priceChange?.h24 == null).length;
+    const fDip   = deduped.filter(p => parseFloat(p.priceChange?.h24??0) >= -minDip).length;
+    const fMcap  = deduped.filter(p => parseFloat(p.marketCap??p.fdv??0) < minMcap).length;
+    const fLiq   = deduped.filter(p => parseFloat(p.liquidity?.usd??0) < 1000).length;
+
+    $('foundCount').textContent  = results.length;
+    $('signalCount').textContent = results.length + ' coins';
+    $('lastScan').textContent    = new Date().toLocaleTimeString('en-US');
+    $('wlCount').textContent     = watchlist.length;
+    $('liveStatus').textContent  = 'LIVE';
+    setDebug(`Scanned: ${deduped.length} | No h24: ${noH24} | Fail dip: ${fDip} | Fail mcap: ${fMcap} | Fail liq: ${fLiq} | Results: ${results.length}`);
+
+    $('cardGrid').innerHTML = results.length
+      ? results.map(r => renderCard(r.pair, r.analysis)).join('')
+      : `<div class="empty">No coins matched filters.<br><span style="font-size:11px;color:var(--muted)">Try lowering Min Dip or Min MCap</span></div>`;
+
+  } catch(err) {
+    console.error(err);
+    $('cardGrid').innerHTML = `<div class="error-msg">⚠ ERROR: ${err.message}</div>`;
+    $('liveStatus').textContent = 'ERROR';
+    setDebug(err.message);
+  }
+
+  setTimeout(() => setProgress(0), 1500);
+  btn.disabled    = false;
+  btn.textContent = '⟳ SCAN SOLANA';
+}
+
+// Init
+$('wlCount').textContent = watchlist.length;
+</script>
+</body>
+</html>
